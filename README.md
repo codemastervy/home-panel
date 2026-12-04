@@ -1,0 +1,24 @@
+# Home Panel
+
+A fast, tidy dashboard for Home Assistant, for phones, tablets, wall tablets and the TV.
+
+- **Connects directly** to your Home Assistant over its WebSocket API with a long-lived access token. No add-on or server needed; live updates; reconnects by itself.
+- **Rooms from your areas:** devices are grouped by the areas you've set in Home Assistant, with hidden, disabled and settings entities left out. Scenes and scripts without a room get their own group at the top.
+- **Tap to use:** lights, switches, fans, covers, locks, media players, scenes, scripts and buttons. Locks and garage doors ask first.
+- **Hold (or ⋯) for more:** brightness, heat pump temperature and mode, blind open/stop/close, media controls and volume, camera snapshots, and pinning to Favourites.
+- **At a glance:** clock, weather, who's home, and readable sensor states ("Open", "Motion", "19.5 °C").
+- **Wall mode:** full screen with bigger tiles, for a wall tablet or the TV.
+- **Demo house** to try it without a Home Assistant.
+
+The address and token are stored only in this browser, the same way Home Assistant's own web app keeps its login.
+
+If Home Panel is served over https, connect to Home Assistant's https address too (browsers block https pages from opening plain ws:// connections).
+
+## Run it
+
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm test
+npm run build    # static files in dist/: put them on any web server, or in Home Assistant's www folder
+```
