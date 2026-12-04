@@ -2,7 +2,7 @@
 
 A fast, tidy dashboard for Home Assistant, for phones, tablets, wall tablets and the TV.
 
-**[Open the app](https://codemastervy.github.io/home-panel/)**. It\'s the full app, not a demo: nothing to sign up for, and everything you enter is saved in your browser on your device. Use "Try the demo house" there; to connect your own Home Assistant from the demo page, it needs an https address (Nabu Casa or your own), since browsers block http from an https page.
+**[Open the app](https://codemastervy.github.io/home-panel/)**. It's the full app, not a demo: nothing to sign up for, and everything you enter is saved in your browser on your device. Use "Try the demo house" there; to connect your own Home Assistant from the demo page, it needs an https address (Nabu Casa or your own), since browsers block http from an https page.
 
 <p>
   <img src="docs/screenshots/laptop.png" alt="home-panel on a laptop" width="49%">
