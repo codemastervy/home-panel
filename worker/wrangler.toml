@@ -1,0 +1,18 @@
+# Cloudflare Worker for Home Panel: passkey accounts and synced data.
+# Not deployed yet. See ../docs/CLOUD.md for the steps.
+name = "home-panel-cloud"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Where the app runs. Passkeys are tied to RP_ID, and requests are only accepted from ALLOWED_ORIGIN.
+RP_ID = "codemastervy.github.io"
+RP_NAME = "Home Panel"
+ALLOWED_ORIGIN = "https://codemastervy.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "home-panel"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+migrations_dir = "migrations"

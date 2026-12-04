@@ -21,6 +21,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Set the CLOUD_URL repository variable to switch on sync (docs/CLOUD.md). Unset = browser only.
+          VITE_CLOUD_URL: ${{ vars.CLOUD_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -2,7 +2,7 @@
 
 A fast, tidy dashboard for Home Assistant, for phones, tablets, wall tablets and the TV.
 
-**[Try the live demo](https://codemastervy.github.io/home-panel/)**. Nothing to sign up for; anything you enter stays in your browser. Use "Try the demo house" there; to connect your own Home Assistant from the demo page, it needs an https address (Nabu Casa or your own), since browsers block http from an https page.
+**[Open the app](https://codemastervy.github.io/home-panel/)**. It\'s the full app, not a demo: nothing to sign up for, and everything you enter is saved in your browser on your device. Use "Try the demo house" there; to connect your own Home Assistant from the demo page, it needs an https address (Nabu Casa or your own), since browsers block http from an https page.
 
 <p>
   <img src="docs/screenshots/laptop.png" alt="home-panel on a laptop" width="49%">
@@ -21,6 +21,10 @@ A fast, tidy dashboard for Home Assistant, for phones, tablets, wall tablets and
 The address and token are stored only in this browser, the same way Home Assistant's own web app keeps its login.
 
 If Home Panel is served over https, connect to Home Assistant's https address too (browsers block https pages from opening plain ws:// connections).
+
+## Sync across devices (optional, not switched on)
+
+A Cloudflare Worker with passkey sign-in and a D1 database is ready in `worker/`, and the app side is in `src/cloud/`. It stays off until you deploy the Worker and set one repo variable. See [docs/CLOUD.md](docs/CLOUD.md).
 
 ## Run it
 

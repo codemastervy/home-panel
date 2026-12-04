@@ -8,3 +8,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Cloud sync is off unless the app is built with VITE_CLOUD_URL (docs/CLOUD.md). When off, its code isn't even downloaded.
+if (import.meta.env.VITE_CLOUD_URL) void import('./cloud/CloudAccount').then((m) => m.mount());
