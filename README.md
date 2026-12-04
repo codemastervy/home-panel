@@ -2,6 +2,14 @@
 
 A fast, tidy dashboard for Home Assistant, for phones, tablets, wall tablets and the TV.
 
+**[Try the live demo](https://codemastervy.github.io/home-panel/)**. Nothing to sign up for; anything you enter stays in your browser. Use "Try the demo house" there; to connect your own Home Assistant from the demo page, it needs an https address (Nabu Casa or your own), since browsers block http from an https page.
+
+<p>
+  <img src="docs/screenshots/laptop.png" alt="home-panel on a laptop" width="49%">
+  <img src="docs/screenshots/laptop-2.png" alt="Another home-panel screen on a laptop" width="49%">
+</p>
+<p align="center"><img src="docs/screenshots/phone.png" alt="home-panel on a phone" width="280"></p>
+
 - **Connects directly** to your Home Assistant over its WebSocket API with a long-lived access token. No add-on or server needed; live updates; reconnects by itself.
 - **Rooms from your areas:** devices are grouped by the areas you've set in Home Assistant, with hidden, disabled and settings entities left out. Scenes and scripts without a room get their own group at the top.
 - **Tap to use:** lights, switches, fans, covers, locks, media players, scenes, scripts and buttons. Locks and garage doors ask first.
