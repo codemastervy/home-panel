@@ -94,6 +94,28 @@ describe('passkey accounts', () => {
   });
 });
 
+describe('hardening', () => {
+  it('asks for a fingerprint, face or PIN, which is what the check afterwards insists on', async () => {
+    expect((await call('POST', '/auth/register/options')).json.options.authenticatorSelection.userVerification).toBe('required');
+    expect((await call('POST', '/auth/login/options')).json.options.userVerification).toBe('required');
+  });
+  it('clears abandoned sign-ins when a new one starts', async () => {
+    await env.DB.prepare("INSERT INTO challenges (id, challenge, user_id, expires_at) VALUES ('old', 'x', NULL, 1)").run();
+    await call('POST', '/auth/login/options');
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM challenges WHERE id = 'old'").first('n')).toBe(0);
+  });
+  it('tells browsers not to keep copies of private data', async () => {
+    const { token } = await signUp();
+    expect((await call('GET', '/doc', { token })).headers.get('Cache-Control')).toBe('no-store');
+  });
+  it('measures size in bytes and refuses odd versions', async () => {
+    const { token } = await signUp();
+    expect((await call('PUT', '/doc', { token, raw: JSON.stringify({ data: '\u0905'.repeat(400_000), version: 0 }) })).status).toBe(413);
+    for (const version of [-1, 1.5, '1']) expect((await call('PUT', '/doc', { token, body: { data: 1, version } })).status).toBe(400);
+    expect((await call('PUT', '/doc', { token, raw: 'null' })).status).toBe(400);
+  });
+});
+
 describe('synced data', () => {
   it('starts empty, saves, and reads back', async () => {
     const { token } = await signUp();

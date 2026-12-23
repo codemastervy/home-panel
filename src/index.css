@@ -28,6 +28,8 @@
 }
 
 html {
+  /* native date pickers, lists and scrollbars follow light and dark too */
+  color-scheme: light dark;
   background: var(--color-paper);
   color: var(--color-ink);
   -webkit-text-size-adjust: 100%;

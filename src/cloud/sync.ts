@@ -127,8 +127,19 @@ export class Sync {
     return 'downloaded' as const;
   }
 
+  private queue: Promise<unknown> = Promise.resolve();
+  /** One sync at a time: on a slow connection a second save would clash with the first and undo newer edits. */
+  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
   /** Save if anything changed since the last sync. Returns what happened. */
-  async push(force = false): Promise<'saved' | 'unchanged' | 'replaced' | 'signed-out'> {
+  push(force = false) {
+    return this.inTurn(() => this.pushNow(force));
+  }
+  private async pushNow(force = false): Promise<'saved' | 'unchanged' | 'replaced' | 'signed-out'> {
     const s = this.session;
     if (!s) return 'signed-out';
     const snap = this.snapshot();
@@ -136,6 +147,8 @@ export class Sync {
     if (!force && json === s.synced) return 'unchanged';
     try {
       const r = await this.api<{ version: number }>('PUT', '/doc', { data: snap, version: s.version });
+      // Signed out while it was saving: don't bring the session back.
+      if (this.session?.token !== s.token) return 'signed-out';
       this.session = { ...s, version: r.version, synced: json };
       return 'saved';
     } catch (e) {
@@ -148,16 +161,21 @@ export class Sync {
   }
 
   /** Pick up changes made on another device. */
-  async pull(): Promise<'newer' | 'current' | 'signed-out'> {
+  pull() {
+    return this.inTurn(() => this.pullNow());
+  }
+  private async pullNow(): Promise<'newer' | 'current' | 'signed-out'> {
     const s = this.session;
     if (!s) return 'signed-out';
     // push first, so local changes aren't thrown away by a pull
     if (JSON.stringify(this.snapshot()) !== s.synced) {
-      const r = await this.push();
+      const r = await this.pushNow();
+      if (r === 'signed-out') return r;
       if (r === 'replaced') return 'newer';
     }
     const remote = await this.api<{ data: Snapshot | null; version: number }>('GET', '/doc');
-    if (remote.data && remote.version > (this.session?.version ?? 0)) {
+    if (!this.session) return 'signed-out';
+    if (remote.data && remote.version > this.session.version) {
       this.apply(remote.data, remote.version);
       return 'newer';
     }

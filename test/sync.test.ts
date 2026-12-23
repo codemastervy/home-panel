@@ -100,4 +100,32 @@ describe('cloud sync', () => {
     expect(await phone.sync.push()).toBe('signed-out');
     expect(phone.store.get('app.v1')).toBe('{}');
   });
+
+  it('saves one at a time, so a slow save is never treated as a clash with itself', async () => {
+    const srv = server();
+    const slow = vi.fn(async (...a: Parameters<typeof fetch>) => (await new Promise((r) => setTimeout(r, 5)), srv.fetch(...a)));
+    const phone = device({ ...srv, fetch: slow }, { 'app.v1': '{"n":1}' });
+    await phone.sync.start({ token: 't1', userId: 'u' }, () => true);
+    phone.store.set('app.v1', '{"n":2}');
+    slow.mockClear();
+    const first = phone.sync.push();
+    await vi.waitFor(() => expect(slow).toHaveBeenCalled()); // on its way
+    phone.store.set('app.v1', '{"n":3}');
+    expect(await Promise.all([first, phone.sync.push()])).toEqual(['saved', 'saved']);
+    expect(phone.store.get('app.v1')).toBe('{"n":3}');
+    expect(phone.reload).not.toHaveBeenCalled();
+    expect(srv.doc?.data).toEqual({ 'app.v1': '{"n":3}' });
+  });
+
+  it('stays signed out if a save finishes afterwards', async () => {
+    const srv = server();
+    const phone = device(srv, { 'app.v1': '{"n":1}' });
+    await phone.sync.start({ token: 't1', userId: 'u' }, () => true);
+    phone.store.set('app.v1', '{"n":2}');
+    const saving = phone.sync.push();
+    await Promise.resolve();
+    phone.store.delete('app.cloud');
+    expect(await saving).toBe('signed-out');
+    expect(phone.sync.session).toBeNull();
+  });
 });
