@@ -26,7 +26,7 @@ You need a Cloudflare account (the free plan is enough) and Node 24.
 
 To switch it off again, delete the `CLOUD_URL` variable and run **Deploy demo** again. The app goes back to browser-only, and people keep the data on their devices.
 
-Optional: to clear out expired sign-in attempts and sessions daily, add this to `worker/wrangler.toml` and deploy again:
+Expired sign-in attempts are cleared whenever someone starts a new one. Optional: to clear out expired sessions daily as well, add this to `worker/wrangler.toml` and deploy again:
 
 ```toml
 [triggers]

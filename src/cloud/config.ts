@@ -6,7 +6,7 @@ export const SYNC_KEYS = ['home-panel.v1'];
 /** Where this device's sign-in is kept (separate per app: they share one website address). */
 export const SESSION_KEY = 'home-panel.cloud';
 /** Favourites and settings sync; the Home Assistant address and token stay on this device. */
-const LOCAL_ONLY = ['url', 'token', 'demo'];
+const LOCAL_ONLY = ['url', 'token', 'demo', 'remember'];
 export const TRANSFORM: Transform = {
   out(_key, local) {
     if (!local) return null;
