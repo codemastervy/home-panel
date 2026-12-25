@@ -16,3 +16,10 @@ binding = "DB"
 database_name = "home-panel"
 database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
 migrations_dir = "migrations"
+
+# Sign-in attempts allowed per address: 20 a minute (one sign-in uses 2).
+# The namespace_id only has to be different from any other rate limit in your Cloudflare account.
+[[ratelimits]]
+name = "AUTH_LIMIT"
+namespace_id = "4104"
+simple = { limit = 20, period = 60 }

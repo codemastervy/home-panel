@@ -116,6 +116,44 @@ describe('hardening', () => {
   });
 });
 
+describe('odd and oversized sign-ins', () => {
+  it('refuses a huge sign-in before reading all of it', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent += 16_384;
+        if (sent > 20_000_000) c.close();
+        else c.enqueue(new Uint8Array(16_384).fill(32));
+      },
+    });
+    const res = await worker.default.fetch(new Request('https://cloud.test/auth/login/verify', { method: 'POST', body: endless }), env);
+    expect(res.status).toBe(413);
+    expect(sent).toBeLessThan(1_000_000);
+  });
+  it('answers malformed sign-ins with 400, not a server error', async () => {
+    for (const path of ['/auth/register/verify', '/auth/login/verify']) {
+      for (const raw of ['null', '1', '"x"', '[]', '{}', '{"challengeId":{"a":1}}', '{nope']) expect([path, raw, (await call('POST', path, { raw })).status]).toEqual([path, raw, 400]);
+      for (const response of [null, 1, {}, { id: { a: 1 } }, { id: 'x', response: null }]) {
+        const { challengeId } = (await call('POST', path.replace('verify', 'options'))).json;
+        expect([path, response, (await call('POST', path, { body: { challengeId, response } })).status]).toEqual([path, response, 400]);
+      }
+    }
+  });
+  it("won't register the same passkey twice, and keeps the first account working", async () => {
+    const { key } = await signUp();
+    expect((await signUp(Object.assign(new SoftPasskey(), { id: key.id }))).status).toBe(400);
+    expect((await signIn(key)).status).toBe(200);
+  });
+  it('slows down one address that keeps starting sign-ups, and nobody else', async () => {
+    const from = (ip: string) => exports.default.fetch('https://cloud.test/auth/register/options', { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': ip } });
+    const seen = [];
+    for (let i = 0; i < 45; i++) seen.push((await from('203.0.113.7')).status);
+    expect(seen.slice(0, 20).every((s) => s === 200)).toBe(true);
+    expect(seen).toContain(429);
+    expect((await from('203.0.113.8')).status).toBe(200);
+  });
+});
+
 describe('synced data', () => {
   it('starts empty, saves, and reads back', async () => {
     const { token } = await signUp();
