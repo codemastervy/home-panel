@@ -30,12 +30,15 @@ export interface Env {
   RP_ID: string;
   RP_NAME: string;
   ALLOWED_ORIGIN: string;
+  /** Sign-in attempts per address (wrangler.toml). Without it nothing is limited. */
+  AUTH_LIMIT?: RateLimit;
 }
 
 const CHALLENGE_MS = 5 * 60_000;
 const SESSION_MS = 30 * 24 * 60 * 60_000;
 // Not exported: a Worker module may only export handlers, or the runtime refuses to start it.
 const MAX_DOC_BYTES = 1_000_000;
+const MAX_AUTH_BYTES = 64_000; // a passkey response is a few KB
 
 class HttpError extends Error {
   constructor(
@@ -64,17 +67,51 @@ async function sha256(text: string) {
   return isoBase64URL.fromBuffer(new Uint8Array(d));
 }
 
-async function body<T>(req: Request): Promise<T> {
-  try {
-    return (await req.json()) as T;
-  } catch {
-    throw new HttpError(400, 'Expected a JSON body.');
+/** Read the body as text, stopping as soon as it passes `max` bytes. */
+async function readText(req: Request, max: number, tooBig: string) {
+  if (Number(req.headers.get('Content-Length')) > max) throw new HttpError(413, tooBig);
+  if (!req.body) return '';
+  const reader = (req.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(413, tooBig);
+    }
+    text += decoder.decode(value, { stream: true });
   }
 }
 
+/** The body of a sign-in request: { challengeId, response }, where response is what the passkey produced. */
+async function authBody<R extends { id: string }>(req: Request): Promise<{ challengeId: string; response: R }> {
+  let parsed;
+  try {
+    parsed = JSON.parse(await readText(req, MAX_AUTH_BYTES, 'That sign-in is too big.'));
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, 'Expected a JSON body.');
+  }
+  if (typeof parsed?.challengeId !== 'string') throw new HttpError(400, 'Missing challengeId.');
+  if (typeof parsed.response?.id !== 'string') throw new HttpError(400, 'Missing passkey response.');
+  return parsed;
+}
+
+/** Sign-in needs no account, so limit how often one address can try. */
+async function limitSignIns(env: Env, req: Request) {
+  const ip = req.headers.get('CF-Connecting-IP');
+  if (!env.AUTH_LIMIT || !ip) return;
+  // One home or phone gets a whole IPv6 /64, so count that as one address.
+  const key = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+  if (!(await env.AUTH_LIMIT.limit({ key })).success) throw new HttpError(429, 'Too many tries. Wait a minute and try again.');
+}
+
 /** Take a challenge out of the table (single use), if it hasn't expired. */
-async function takeChallenge(env: Env, id: string | undefined) {
-  if (!id) throw new HttpError(400, 'Missing challengeId.');
+async function takeChallenge(env: Env, id: string) {
   const row = await env.DB.prepare('DELETE FROM challenges WHERE id = ? RETURNING challenge, user_id, expires_at').bind(id).first<{ challenge: string; user_id: string | null; expires_at: number }>();
   if (!row || row.expires_at < Date.now()) throw new HttpError(400, 'That sign-in attempt expired. Try again.');
   return row;
@@ -113,6 +150,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   const at = `${req.method} ${pathname}`;
   const expected = { expectedOrigin: env.ALLOWED_ORIGIN, expectedRPID: env.RP_ID };
 
+  if (req.method === 'POST' && /^\/auth\/(register|login)\//.test(pathname)) await limitSignIns(env, req);
+
   if (at === 'POST /auth/register/options') {
     const userId = randomId();
     const options = await generateRegistrationOptions({
@@ -129,7 +168,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
 
   if (at === 'POST /auth/register/verify') {
-    const { challengeId, response } = await body<{ challengeId?: string; response: RegistrationResponseJSON }>(req);
+    const { challengeId, response } = await authBody<RegistrationResponseJSON>(req);
     const ch = await takeChallenge(env, challengeId);
     if (!ch.user_id) throw new HttpError(400, 'That was not a sign-up.');
     let result;
@@ -140,6 +179,7 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     if (!result.verified) throw new HttpError(400, 'Passkey not accepted.');
     const c = result.registrationInfo.credential;
+    if (await env.DB.prepare('SELECT 1 FROM credentials WHERE id = ?').bind(c.id).first()) throw new HttpError(400, 'That passkey already has an account. Sign in instead.');
     const now = Date.now();
     await env.DB.batch([
       env.DB.prepare('INSERT INTO users (id, created_at) VALUES (?, ?)').bind(ch.user_id, now),
@@ -156,9 +196,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
 
   if (at === 'POST /auth/login/verify') {
-    const { challengeId, response } = await body<{ challengeId?: string; response: AuthenticationResponseJSON }>(req);
+    const { challengeId, response } = await authBody<AuthenticationResponseJSON>(req);
     const ch = await takeChallenge(env, challengeId);
-    const cred = await env.DB.prepare('SELECT id, user_id, public_key, counter, transports FROM credentials WHERE id = ?').bind(response?.id ?? '').first<{ id: string; user_id: string; public_key: string; counter: number; transports: string | null }>();
+    const cred = await env.DB.prepare('SELECT id, user_id, public_key, counter, transports FROM credentials WHERE id = ?').bind(response.id).first<{ id: string; user_id: string; public_key: string; counter: number; transports: string | null }>();
     if (!cred) throw new HttpError(400, "That passkey isn't registered here. It may belong to another app on this site, or the account was deleted.");
     let result;
     try {
@@ -203,10 +243,8 @@ async function route(req: Request, env: Env): Promise<Response> {
 
   if (at === 'PUT /doc') {
     const { userId } = await signedIn(env, req);
-    if (Number(req.headers.get('Content-Length')) > MAX_DOC_BYTES) throw new HttpError(413, 'Too much data to save in one go.');
-    const raw = await req.text();
     // Bytes, not characters: text in other scripts or emoji takes up to 4 bytes each.
-    if (new TextEncoder().encode(raw).length > MAX_DOC_BYTES) throw new HttpError(413, 'Too much data to save in one go.');
+    const raw = await readText(req, MAX_DOC_BYTES, 'Too much data to save in one go.');
     let parsed: { data?: unknown; version?: number };
     try {
       parsed = JSON.parse(raw);

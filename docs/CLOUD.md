@@ -47,4 +47,5 @@ What's sent: your favourites and the hide-sensors setting. Your Home Assistant a
 - **Passkeys belong to a website address.** `RP_ID` and `ALLOWED_ORIGIN` in `worker/wrangler.toml` are set for `codemastervy.github.io`. If the app moves to another domain, change both. Passkeys made on the old address won't work on the new one, so do it before people sign up.
 - **All the apps share `codemastervy.github.io`**, so a password manager lists their passkeys together. Each is labelled with the app's name (for example "Home Panel account"), and each app has its own separate account and database.
 - **Free plan limits** (Workers: 100,000 requests a day; D1: 5 GB) are far above what this needs.
+- **Sign-in limit:** each address gets 20 sign-in requests a minute (one sign-in uses 2), set under `[[ratelimits]]` in `worker/wrangler.toml`.
 - **Tests:** `cd worker && npm test` runs the Worker in Cloudflare's local runtime with a real D1 database. It signs up and signs in with a software passkey, and checks conflicts, sign-out, account deletion and CORS. `npm test` in the project root covers the app-side sync rules.
